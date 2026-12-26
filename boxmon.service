@@ -1,0 +1,71 @@
+[Unit]
+Description=boxmon, merania zo stanice VIVOSUN THB1S na LCD
+Wants=bluetooth.service
+After=bluetooth.service dbus.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+# Adaptér po štarte zapne, aj keby ho systém nechal vypnutý
+ExecStartPre=-/usr/bin/timeout 10 /usr/bin/bluetoothctl power on
+ExecStart=/usr/bin/python3 -I /opt/boxmon/boxmon.py run
+User=boxmon
+Restart=on-failure
+RestartSec=15
+RestartPreventExitStatus=78
+WatchdogSec=90
+
+# Pracovný súbor lgpio a stav.json pre výpis do konzoly, ktorý smie čítať každý
+RuntimeDirectory=boxmon
+RuntimeDirectoryMode=0755
+WorkingDirectory=/run/boxmon
+# História grafov, jediné miesto na disku, kam služba smie zapisovať
+StateDirectory=boxmon
+StateDirectoryMode=0700
+Environment=LG_WD=/run/boxmon STATUS_DIR=/run/boxmon PYTHONUNBUFFERED=1
+
+# Služba sieť nepotrebuje, s BlueZ sa hovorí iba cez lokálny D-Bus soket.
+# WiFi a SSH na Raspberry Pi to neovplyvňuje.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+
+# Zo zariadení iba SPI, GPIO a framebuffer
+DevicePolicy=closed
+DeviceAllow=char-spi rw
+DeviceAllow=char-gpiochip rw
+DeviceAllow=char-fb rw
+
+# Žiadne práva navyše, systém iba na čítanie
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectProc=invisible
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+KeyringMode=private
+UMask=0077
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Displej zisťuje, či sú hodiny zosynchronizované. Meniť čas nemôže, nemá na to
+# oprávnenie (CAP_SYS_TIME). ProtectClock by zakázal aj čítanie.
+SystemCallFilter=adjtimex clock_adjtime clock_adjtime64
+SystemCallErrorNumber=EPERM
+MemoryMax=128M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target
